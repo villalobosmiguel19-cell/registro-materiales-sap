@@ -131,7 +131,7 @@
       $('i-catalogo').textContent = 'Datos de Plan Infra publicados el ' + String(st.cat.publicado || '').replace('T', ' ') + '.';
       st.cat.plantas.forEach((p) => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'mbtn';
-        b.innerHTML = '<span class="ico">▣</span>' + esc(p.nombre) + (p.ot ? '<small>OT ' + esc(p.ot.codigo) + '</small>' : '<small>Sin OT semanal vigente</small>');
+        b.innerHTML = '<span class="ico">▣</span>' + esc(p.nombre) + (p.ot ? '<small>' + esc(otSap(p.ot)) + '</small>' : '<small>Sin OT vigente</small>');
         b.disabled = !p.ot;
         b.addEventListener('click', () => abrirPlanta(p.codigo));
         c.appendChild(b);
@@ -141,6 +141,12 @@
   }
 
   // ── Registro ──
+  // N° de la OT de SAP (pedido del usuario 30-11-2026: el código interno OTS-… no se muestra al técnico).
+  function otSap(ot) { return ot && ot.sap ? 'OT ' + ot.sap : 'OT SAP pendiente'; }
+  function otTexto(codigo) {
+    const p = ((st.cat && st.cat.plantas) || []).find((x) => x.ot && x.ot.codigo === codigo);
+    return p ? otSap(p.ot) : (codigo || '');
+  }
   function abrirPlanta(codigo) {
     const p = st.cat.plantas.find((x) => x.codigo === codigo);
     if (!p || !p.ot) return;
@@ -150,7 +156,7 @@
     st.lineas = b ? b.lineas || [] : [];
     $('r-obs').value = b ? b.obs || '' : '';
     $('r-titulo').textContent = 'Registrar materiales · ' + p.nombre;
-    $('r-ot').innerHTML = '<b>' + esc(p.ot.codigo) + '</b>' + (p.ot.sap ? ' · SAP ' + esc(p.ot.sap) : ' · N° SAP pendiente') +
+    $('r-ot').innerHTML = '<b>' + esc(otSap(p.ot)) + '</b>' +
       '<span class="ayuda">Semana ' + esc(p.ot.inicio.slice(8, 10) + '-' + p.ot.inicio.slice(5, 7)) + ' al ' + esc(p.ot.fin.slice(8, 10) + '-' + p.ot.fin.slice(5, 7)) + '</span>';
     $('unidades').innerHTML = (st.cat.unidades || []).map((u) => '<option value="' + esc(u) + '">').join('');
     pintarTag(); pintarLineas(); estado('r-estado', b && (b.lineas || []).length ? 'pendiente' : '', 'Se recuperó un borrador sin enviar.');
@@ -311,7 +317,7 @@
       '<dl class="datos"><dt>ID de origen</dt><dd class="mono">' + esc(s.origen_id) + '</dd>' +
       (s.recepcion ? '<dt>Recepción Google</dt><dd>' + esc(s.recepcion) + ' · ' + esc(s.recibida) + '</dd>' : '') +
       (s.comprobante ? '<dt>Comprobante</dt><dd>' + esc(s.comprobante) + '</dd>' : '') +
-      '<dt>Planta</dt><dd>' + esc(s.planta_nombre || s.planta) + '</dd><dt>OT semanal</dt><dd>' + esc(s.ot_codigo || s.ot) + '</dd>' +
+      '<dt>Planta</dt><dd>' + esc(s.planta_nombre || s.planta) + '</dd><dt>OT</dt><dd>' + esc(otTexto(s.ot_codigo || s.ot)) + '</dd>' +
       '<dt>TAG</dt><dd>' + esc(s.tag) + '<br><span class="ayuda">' + esc(s.titulo) + '</span></dd>' +
       (s.observacion ? '<dt>Observación</dt><dd>' + esc(s.observacion) + '</dd>' : '') + '</dl>' +
       '<table class="tabla"><thead><tr><th>Código</th><th>Descripción</th><th>Cant.</th></tr></thead><tbody>' +
