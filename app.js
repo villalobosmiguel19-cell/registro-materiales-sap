@@ -13,7 +13,7 @@
   'use strict';
 
   const API = (window.MS_CONFIG || {}).API_URL || '';
-  const K = { ses: 'ms_sesion', cat: 'ms_catalogo', cola: 'ms_cola', disp: 'ms_dispositivo', bor: 'ms_borrador_', ult: 'ms_ultimo_usuario', hist: 'ms_historial' };
+  const K = { ses: 'ms_sesion', cat: 'ms_catalogo', cola: 'ms_cola', disp: 'ms_dispositivo', bor: 'ms_borrador_', ult: 'ms_ultimo_usuario', hist: 'ms_historial', vistas: 'ms_avisos_sap_' };
   const $ = (id) => document.getElementById(id);
   const st = { sesion: null, cat: null, planta: null, tag: null, lineas: [], sinc: false, hist: [] };
   const ESTADO_TXT = {
@@ -63,7 +63,7 @@
   function ir(vista) {
     document.querySelectorAll('.vista').forEach((v) => { v.hidden = v.id !== 'v-' + vista; });
     window.scrollTo(0, 0);
-    if (vista === 'inicio') pintarInicio();
+    if (vista === 'inicio') { pintarInicio(); pintarAvisos(); }
     if (vista === 'historial') cargarHistorial();
     if (vista === 'pendientes') pintarPendientes();
   }
@@ -288,14 +288,17 @@
       estado('h-estado', ''); pintarHistorial(locales.concat(st.hist));
     } catch (e) { st.hist = leer(K.hist + '_lista_' + st.sesion.uid, []); pintarHistorial(locales.concat(st.hist)); estado('h-estado', 'pendiente', 'Sin conexión: se muestran los últimos estados conocidos.', e.message); }
   }
+  // «Cargada en SAP»: Plan Infra lo informa a Google con la referencia (orden · operación · posiciones).
+  function esCargada(s) { return s.estado === 'importada' && /cargada en sap/i.test(s.estado_planinfra || ''); }
   function etiqueta(s) {
+    if (esCargada(s)) return '✅ Cargada en SAP · ' + (s.comprobante || '') + (s.mensaje ? ' · ' + s.mensaje : '');
     if (s.estado === 'importada') return 'Importada en Plan Infra · ' + (s.comprobante || '') + (s.estado_planinfra ? ' · ' + s.estado_planinfra : '');
     return (ESTADO_TXT[s.estado] || [s.estado])[0];
   }
   function pintarHistorial(lista) {
     $('h-lista').innerHTML = lista.length ? '' : '<p class="nota">Aún no registras solicitudes.</p>';
     lista.forEach((s) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'item ' + ((ESTADO_TXT[s.estado] || ['', ''])[1]);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'item ' + (esCargada(s) ? 'ok' : ((ESTADO_TXT[s.estado] || ['', ''])[1]));
       b.innerHTML = '<span class="t">' + esc(s.comprobante || s.recepcion || 'Sin enviar') + '</span> · ' + esc(s.planta_nombre || s.planta) + ' · TAG ' + esc(s.tag) +
         '<br><span class="s">' + esc((s.recibida || s.creada || '').replace('T', ' ')) + ' · ' + (s.lineas || []).length + ' material(es)<br><b>' + esc(etiqueta(s)) + '</b></span>';
       b.addEventListener('click', () => mostrarDetalle(s));
@@ -309,7 +312,8 @@
     st.detalle = s; detalleId = s.origen_id;
     const e = ESTADO_TXT[s.estado] || [s.estado, ''];
     let cab;
-    if (s.estado === 'importada') cab = '<div class="estado visible ok">IMPORTADA EN PLAN INFRA<span class="detalle">Comprobante <b>' + esc(s.comprobante) + '</b>' + (s.estado_planinfra ? ' · ' + esc(s.estado_planinfra) : '') + '</span></div>';
+    if (esCargada(s)) cab = '<div class="estado visible ok">✅ CARGADA EN SAP<span class="detalle">Comprobante <b>' + esc(s.comprobante) + '</b>' + (s.mensaje ? ' · ' + esc(s.mensaje) : '') + '</span></div>';
+    else if (s.estado === 'importada') cab = '<div class="estado visible ok">IMPORTADA EN PLAN INFRA<span class="detalle">Comprobante <b>' + esc(s.comprobante) + '</b>' + (s.estado_planinfra ? ' · ' + esc(s.estado_planinfra) : '') + '</span></div>';
     else if (s.estado === 'pendiente_importacion') cab = '<div class="estado visible pendiente">RECIBIDA POR GOOGLE<span class="detalle">N° de recepción <b>' + esc(s.recepcion) + '</b>. Todavía <b>no está en Plan Infra</b>: el comprobante MAT-… llegará cuando Plan Infra la importe.</span></div>';
     else if (s.estado === 'guardada' || s.estado === 'pendiente') cab = '<div class="estado visible pendiente">' + esc(e[0].toUpperCase()) + '<span class="detalle">Guardada en este teléfono. Se enviará sola cuando haya conexión. ' + esc(s.error || '') + '</span></div>';
     else cab = '<div class="estado visible error">' + esc(e[0].toUpperCase()) + '<span class="detalle">' + esc(s.mensaje || s.error || '') + '</span></div>';
@@ -324,6 +328,30 @@
       (s.lineas || []).map((l) => '<tr><td>' + esc(l.codigo) + '</td><td>' + esc(l.descripcion) + '</td><td>' + esc(l.cantidad) + ' ' + esc(l.unidad) + '</td></tr>').join('') +
       '</tbody></table>';
     ir('detalle');
+  }
+
+  // ── Aviso «cargada en SAP» (pedido del usuario 30-11-2026) ──
+  async function revisarCargas() {
+    if (!st.sesion || st.sesion.cambiar || !navigator.onLine) return;
+    try {
+      const r = await api('historial', {});
+      if (!r.ok) return;
+      st.hist = r.solicitudes; guardar(K.hist + '_lista_' + st.sesion.uid, st.hist);
+      pintarAvisos();
+    } catch (e) { /* sin conexión: se avisa la próxima vez */ }
+  }
+  function pintarAvisos() {
+    const caja = $('i-avisos'); if (!caja || !st.sesion) return;
+    const vistas = leer(K.vistas + st.sesion.uid, []);
+    const nuevas = (st.hist || []).filter((s) => esCargada(s) && vistas.indexOf(s.origen_id) === -1);
+    if (!nuevas.length) { caja.innerHTML = ''; return; }
+    caja.innerHTML = '<div class="aviso-sap">✅ ' + (nuevas.length === 1 ? 'Tu solicitud fue cargada' : nuevas.length + ' solicitudes fueron cargadas') +
+      ' exitosamente en SAP<ul>' + nuevas.map((s) => '<li><b>' + esc(s.comprobante) + '</b> · TAG ' + esc(s.tag) +
+      (s.mensaje ? '<br>' + esc(s.mensaje) : '') + '</li>').join('') + '</ul><button type="button" id="i-avisos-ok">Entendido</button></div>';
+    $('i-avisos-ok').addEventListener('click', () => {
+      guardar(K.vistas + st.sesion.uid, vistas.concat(nuevas.map((s) => s.origen_id)).slice(-300));
+      caja.innerHTML = '';
+    });
   }
 
   // ── Cuenta ──
@@ -360,5 +388,6 @@
     if (st.sesion.cambiar) { ir('definir'); return; }
     ir('inicio'); pintarSync();
     await cargarCatalogo(); if (!$('v-inicio').hidden) pintarInicio(); sincronizar();
+    revisarCargas(); setInterval(revisarCargas, 60000);
   });
 })();

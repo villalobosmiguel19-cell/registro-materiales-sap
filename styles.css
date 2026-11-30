@@ -159,3 +159,7 @@ input:disabled { background: var(--azul-claro); color: var(--texto-2); }
 .tabla { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
 .tabla th, .tabla td { border-bottom: 1px solid var(--borde); padding: 6px 4px; text-align: left; vertical-align: top; }
 .item.ok { border-left-color: var(--verde); }
+.aviso-sap { background: var(--verde-claro); color: #0D5322; border-left: 6px solid var(--verde); border-radius: var(--radio);
+  padding: 12px 14px; margin: 10px 0; font-weight: 600; }
+.aviso-sap ul { margin: 6px 0 8px 18px; padding: 0; font-weight: 400; }
+.aviso-sap button { background: var(--verde); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; }
