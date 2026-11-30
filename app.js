@@ -83,7 +83,7 @@
   async function ingresar(ev) {
     ev.preventDefault();
     const usuario = $('l-usuario').value.trim().toLowerCase(), codigo = $('l-codigo').value;
-    if (!usuario || !codigo) { estado('l-estado', 'error', 'Ingresa tu usuario y tu código.'); return; }
+    if (!usuario || !codigo) { estado('l-estado', 'error', 'Ingresa tu usuario y tu clave.'); return; }
     estado('l-estado', 'enviando', 'Verificando…');
     try {
       const r = await api('login', { usuario: usuario, codigo: codigo, dispositivo: dispositivo() });
@@ -98,8 +98,8 @@
   async function definirCodigo(ev) {
     ev.preventDefault();
     const n = $('d-nuevo').value, r2 = $('d-repetir').value;
-    if (n.length < 6) { estado('d-estado', 'error', 'El código debe tener al menos 6 caracteres.'); return; }
-    if (n !== r2) { estado('d-estado', 'error', 'Los códigos no coinciden.'); return; }
+    if (n.length < 6) { estado('d-estado', 'error', 'La clave debe tener al menos 6 caracteres.'); return; }
+    if (n !== r2) { estado('d-estado', 'error', 'Las claves no coinciden.'); return; }
     try {
       const r = await api('definirCodigo', { nuevo: n });
       if (!r.ok) { estado('d-estado', 'error', r.error); return; }
@@ -325,7 +325,7 @@
     ev.preventDefault();
     try {
       const r = await api('cambiarCodigo', { actual: $('c-actual').value, nuevo: $('c-nuevo').value });
-      if (r.ok) { $('c-actual').value = $('c-nuevo').value = ''; estado('c-estado', 'ok', 'Código cambiado.'); }
+      if (r.ok) { $('c-actual').value = $('c-nuevo').value = ''; estado('c-estado', 'ok', 'Clave cambiada.'); }
       else estado('c-estado', 'error', r.error);
     } catch (e) { estado('c-estado', 'error', 'No se pudo cambiar.', e.message); }
   }

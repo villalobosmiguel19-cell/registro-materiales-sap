@@ -28,13 +28,13 @@
     <section id="v-login" class="vista" hidden>
       <form id="f-login" class="tarjeta" autocomplete="off" novalidate>
         <h1>Ingreso</h1>
-        <p class="nota">Usa tu <b>usuario de Plan Infra</b> y tu <b>código móvil</b>. La primera vez, el código de activación que te entregó el supervisor.</p>
+        <p class="nota">Usa tu <b>usuario de la app</b> y tu <b>clave</b>. La primera vez, la clave inicial que te entregó el supervisor.</p>
         <div class="campo">
           <label for="l-usuario">Usuario</label>
           <input id="l-usuario" type="text" maxlength="40" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required>
         </div>
         <div class="campo">
-          <label for="l-codigo">Código</label>
+          <label for="l-codigo">Clave</label>
           <input id="l-codigo" type="password" maxlength="64" autocomplete="current-password" required>
         </div>
         <button class="boton" type="submit">INGRESAR</button>
@@ -42,13 +42,13 @@
       </form>
     </section>
 
-    <!-- Definir código personal (primer ingreso con código de activación) -->
+    <!-- Definir clave personal (primer ingreso con la clave inicial) -->
     <section id="v-definir" class="vista" hidden>
       <form id="f-definir" class="tarjeta" autocomplete="off" novalidate>
-        <h1>Define tu código personal</h1>
-        <p class="nota">Ingresaste con el código de activación. Elige ahora tu código personal (mínimo 6 caracteres). No lo compartas.</p>
-        <div class="campo"><label for="d-nuevo">Código nuevo</label><input id="d-nuevo" type="password" minlength="6" maxlength="64" autocomplete="new-password" required></div>
-        <div class="campo"><label for="d-repetir">Repetir código</label><input id="d-repetir" type="password" minlength="6" maxlength="64" autocomplete="new-password" required></div>
+        <h1>Define tu clave personal</h1>
+        <p class="nota">Ingresaste con la clave inicial. Elige ahora tu clave personal (mínimo 6 caracteres). No la compartas.</p>
+        <div class="campo"><label for="d-nuevo">Clave nueva</label><input id="d-nuevo" type="password" minlength="6" maxlength="64" autocomplete="new-password" required></div>
+        <div class="campo"><label for="d-repetir">Repetir clave</label><input id="d-repetir" type="password" minlength="6" maxlength="64" autocomplete="new-password" required></div>
         <button class="boton" type="submit">GUARDAR CÓDIGO</button>
         <div id="d-estado" class="estado"></div>
       </form>
@@ -137,13 +137,13 @@
     <section id="v-cuenta" class="vista" hidden>
       <button class="volver" data-ir="inicio" type="button">‹ Inicio</button>
       <form id="f-cuenta" class="tarjeta" autocomplete="off" novalidate>
-        <h1>Cambiar código móvil</h1>
-        <div class="campo"><label for="c-actual">Código actual</label><input id="c-actual" type="password" maxlength="64" autocomplete="current-password" required></div>
-        <div class="campo"><label for="c-nuevo">Código nuevo</label><input id="c-nuevo" type="password" minlength="6" maxlength="64" autocomplete="new-password" required></div>
+        <h1>Cambiar clave</h1>
+        <div class="campo"><label for="c-actual">Clave actual</label><input id="c-actual" type="password" maxlength="64" autocomplete="current-password" required></div>
+        <div class="campo"><label for="c-nuevo">Clave nueva</label><input id="c-nuevo" type="password" minlength="6" maxlength="64" autocomplete="new-password" required></div>
         <button class="boton" type="submit">CAMBIAR CÓDIGO</button>
         <div id="c-estado" class="estado"></div>
       </form>
-      <p class="nota">¿Olvidaste tu código? Pide al supervisor un código de activación nuevo en Plan Infra.</p>
+      <p class="nota">¿Olvidaste tu clave? Pide al supervisor una clave inicial nueva.</p>
     </section>
   </main>
 
