@@ -118,10 +118,28 @@
   async function cargarCatalogo() {
     try {
       const r = await api('catalogo', {});
-      if (r.ok) { st.cat = r.catalogo; guardar(K.cat, st.cat); return true; }
+      if (r.ok) { st.cat = r.catalogo; guardar(K.cat, st.cat); cargarMateriales(); return true; }
       estado('r-estado', 'error', r.error || 'No se pudo obtener el catálogo.');
     } catch (e) { st.cat = st.cat || leer(K.cat, null); }
     return false;
+  }
+  // Descripciones SAP (MB51, publicadas por Plan Infra): se descargan solo cuando cambia la versión y quedan
+  // guardadas en el teléfono para completar la descripción también sin conexión (pedido del usuario 02-12-2026).
+  let mapaMat = null;
+  function materiales() {
+    if (!mapaMat) { const g = leer('ms_materiales', null); mapaMat = (g && g.mapa) || {}; }
+    return mapaMat;
+  }
+  async function cargarMateriales() {
+    const ver = st.cat && st.cat.materiales_version, g = leer('ms_materiales', null);
+    if (!ver || (g && g.version === ver)) return;
+    try {
+      const r = await api('materiales', {});
+      if (!r.ok || !Array.isArray(r.materiales)) return;
+      const mapa = {}; r.materiales.forEach((m) => { mapa[String(m[0]).toUpperCase()] = [m[1], m[2] || '']; });
+      mapaMat = mapa; guardar('ms_materiales', { version: r.version || ver, mapa: mapa });
+      verCodigo();
+    } catch (e) { /* se intenta en la próxima actualización */ }
   }
   function pintarInicio() {
     $('i-nombre').textContent = st.sesion ? st.sesion.nombre : '';
@@ -195,8 +213,17 @@
     return t.length >= 8 && RE_COD.test(t) ? t : '';
   }
   function verCodigo() {
-    const v = $('m-codigo').value.trim(), c = codigoCompleto(v), a = $('m-codigo-completo');
-    a.textContent = !v ? '' : (c ? 'Código SAP: ' + c : 'Ingresa los últimos 4 o 5 números del código.');
+    const v = $('m-codigo').value.trim(), c = codigoCompleto(v), a = $('m-codigo-completo'), d = $('m-desc');
+    const sap = c ? materiales()[c] : null;
+    if (sap) {
+      d.value = sap[0]; d.readOnly = true; d.dataset.sap = '1';
+      if (sap[1] && RE_UNI.test(sap[1])) { $('m-uni').value = sap[1]; $('m-uni').dataset.sap = '1'; }
+    } else if (d.dataset.sap) {
+      d.value = ''; d.readOnly = false; delete d.dataset.sap;
+      if ($('m-uni').dataset.sap) { $('m-uni').value = 'UN'; delete $('m-uni').dataset.sap; }
+    }
+    a.textContent = !v ? '' : (!c ? 'Ingresa los últimos 4 o 5 números del código.'
+      : 'Código SAP: ' + c + (sap ? ' · descripción SAP ✔' : (Object.keys(materiales()).length ? ' · no está en la base SAP: escribe la descripción' : '')));
   }
   function cantOk(v) { const t = String(v).trim().replace(',', '.'); return /^\d+(\.\d{1,3})?$/.test(t) && Number(t) > 0 && Number(t) <= 999999; }
   function agregar() {

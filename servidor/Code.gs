@@ -15,7 +15,8 @@
  */
 
 const ARCHIVO = 'GAS_Registro_Materiales_SAP';
-const H = { SOL: 'Solicitudes', LIN: 'Lineas', SYNC: 'Sincronizacion', ERR: 'Errores', AUD: 'Auditoria' };
+const H = { SOL: 'Solicitudes', LIN: 'Lineas', SYNC: 'Sincronizacion', ERR: 'Errores', AUD: 'Auditoria', MAT: 'Materiales' };
+const MAX_MATERIALES = 30000;
 const ENC_SOL = ['ID origen', 'Recepción', 'Recibida (servidor)', 'Fecha teléfono', 'Usuario', 'Técnico', 'Planta',
   'OT id', 'OT semanal', 'TAG id', 'TAG', 'Título TAG', 'Observación', 'Líneas', 'Estado', 'Comprobante Plan Infra',
   'Estado en Plan Infra', 'Mensaje', 'Importada en', 'Actualizado', 'Dispositivo'];
@@ -46,6 +47,7 @@ function configurar() {
   asegurar_(ss, H.SYNC, ['Fecha', 'Acción', 'Detalle']);
   asegurar_(ss, H.ERR, ['Fecha', 'Origen', 'Código', 'Mensaje', 'Detalle']);
   asegurar_(ss, H.AUD, ['Fecha', 'Usuario', 'Acción', 'Detalle']);
+  asegurar_(ss, H.MAT, ['Código SAP', 'Descripción SAP', 'Unidad']).getRange('A:A').setNumberFormat('@');
   if (Object.values(H).indexOf(inicial.getName()) === -1 && ss.getSheets().length > 1) ss.deleteSheet(inicial);
   Logger.log('Hoja lista: ' + ss.getUrl());
   Logger.log('Define la propiedad de script PLANINFRA_CLAVE (≥ 24 caracteres) = MAT_GAS_CLAVE del .env de Plan Infra.');
@@ -97,6 +99,7 @@ function despachar_(p) {
     case 'login': return login_(p);
     // Plan Infra (clave propia)
     case 'publicarCatalogo': return publicarCatalogo_(p);
+    case 'publicarMateriales': return publicarMateriales_(p);
     case 'pendientes': return pendientes_(p);
     case 'confirmar': return confirmar_(p);
   }
@@ -108,6 +111,7 @@ function despachar_(p) {
     case 'definirCodigo': return definirCodigo_(s, p);
     case 'cambiarCodigo': return cambiarCodigo_(s, p);
     case 'catalogo': return { ok: true, catalogo: catalogoTecnico_(s) };
+    case 'materiales': return materialesTecnico_();
     case 'enviar': return enviar_(s, p);
     case 'historial': return historial_(s);
     case 'salir':
@@ -135,7 +139,7 @@ function publicarCatalogo_(p) {
   const c = p.catalogo || {};
   if (!Array.isArray(c.tecnicos) || !Array.isArray(c.plantas) || !Array.isArray(c.tags)) throw falla_('Catálogo incompleto.');
   const limpio = {
-    publicado: texto_(c.publicado, 25), unidades: (c.unidades || []).map(function (u) { return texto_(u, 10); }),
+    publicado: texto_(c.publicado, 25), materiales_version: texto_(c.materiales_version, 20), unidades: (c.unidades || []).map(function (u) { return texto_(u, 10); }),
     tecnicos: c.tecnicos.map(function (t) {
       return { uid: texto_(t.uid, 12), usuario: texto_(t.usuario, 40).toLowerCase(), nombre: texto_(t.nombre, 120),
         plantas: (t.plantas || []).map(function (x) { return texto_(x, 20); }), activo: t.activo === true,
@@ -208,7 +212,48 @@ function catalogoTecnico_(s) {
     return { codigo: p.codigo, nombre: p.nombre, ot: ot,
       tags: ot ? cat.tags.filter(function (x) { return x.planta === p.codigo; }) : [] };
   });
-  return { plantas: plantas, unidades: cat.unidades, publicado: cat.publicado, usuario: t.usuario, nombre: t.nombre };
+  return { plantas: plantas, unidades: cat.unidades, publicado: cat.publicado, usuario: t.usuario, nombre: t.nombre,
+    materiales_version: PropertiesService.getScriptProperties().getProperty('MAT_VERSION') || '' };
+}
+
+// ───────────────────────── Descripciones SAP de materiales (MB51, publicadas por Plan Infra) ─────────────────────────
+
+function publicarMateriales_(p) {
+  validarClavePlanInfra_(p.clave);
+  const lista = Array.isArray(p.materiales) ? p.materiales : [];
+  if (!lista.length) throw falla_('Lista de materiales vacía.');
+  if (lista.length > MAX_MATERIALES) throw falla_('Demasiados materiales (máximo ' + MAX_MATERIALES + ').');
+  const filas = [];
+  lista.forEach(function (m) {
+    const c = texto_(m && m[0], 40).toUpperCase(), d = texto_(m && m[1], 200), u = texto_(m && m[2], 10).toUpperCase();
+    if (RE_CODIGO.test(c) && d) filas.push([c, txt_(d), u]);
+  });
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+  const sh = asegurar_(ss, H.MAT, ['Código SAP', 'Descripción SAP', 'Unidad']);
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 3).clearContent();
+  sh.getRange('A:A').setNumberFormat('@');
+  if (filas.length) sh.getRange(2, 1, filas.length, 3).setValues(filas);
+  const version = texto_(p.version, 20);
+  PropertiesService.getScriptProperties().setProperty('MAT_VERSION', version);
+  CacheService.getScriptCache().remove('materiales');
+  hoja_(H.SYNC).appendRow([new Date(), 'publicarMateriales', filas.length + ' materiales · versión ' + version]);
+  return { ok: true, materiales: filas.length, version: version };
+}
+
+/** Lista compacta [[código, descripción, unidad]] para el celular (la guarda y busca sin conexión). */
+function materialesTecnico_() {
+  const version = PropertiesService.getScriptProperties().getProperty('MAT_VERSION') || '';
+  const cache = CacheService.getScriptCache();
+  const enCache = cache.get('materiales');
+  if (enCache) return { ok: true, version: version, materiales: JSON.parse(enCache) };
+  const sh = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID')).getSheetByName(H.MAT);
+  const n = sh ? sh.getLastRow() - 1 : 0;
+  const lista = n > 0 ? sh.getRange(2, 1, n, 3).getDisplayValues().map(function (f) {
+    return [f[0], f[1].replace(/^'/, ''), f[2]];
+  }) : [];
+  const txt = JSON.stringify(lista);
+  if (txt.length < 95000) cache.put('materiales', txt, 600);
+  return { ok: true, version: version, materiales: lista };
 }
 
 // ───────────────────────── Técnicos: códigos y sesiones ─────────────────────────

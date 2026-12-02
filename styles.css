@@ -163,3 +163,6 @@ input:disabled { background: var(--azul-claro); color: var(--texto-2); }
   padding: 12px 14px; margin: 10px 0; font-weight: 600; }
 .aviso-sap ul { margin: 6px 0 8px 18px; padding: 0; font-weight: 400; }
 .aviso-sap button { background: var(--verde); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 700; }
+
+/* Descripción completada desde SAP (MB51): no se edita */
+#m-desc[readonly] { background: #EEF5EE; color: #0D5322; font-weight: 600; }
