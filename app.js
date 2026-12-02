@@ -186,12 +186,24 @@
     });
   }
   const RE_COD = /^[A-Z0-9][A-Z0-9._\/-]{0,39}$/, RE_UNI = /^[A-Z0-9]{1,10}$/;
+  // Código corto (pedido del usuario 02-12-2026): 4 dígitos → 290000NNNN; 5 dígitos → 29000NNNNN (siempre 10 dígitos).
+  // Un código completo (8 o más caracteres) se acepta tal cual; 1-3 o 6-7 dígitos son ambiguos y se rechazan.
+  function codigoCompleto(v) {
+    const t = String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (/^\d{4,5}$/.test(t)) return '29' + t.padStart(8, '0');
+    if (/^\d{1,3}$|^\d{6,7}$/.test(t)) return '';
+    return t.length >= 8 && RE_COD.test(t) ? t : '';
+  }
+  function verCodigo() {
+    const v = $('m-codigo').value.trim(), c = codigoCompleto(v), a = $('m-codigo-completo');
+    a.textContent = !v ? '' : (c ? 'Código SAP: ' + c : 'Ingresa los últimos 4 o 5 números del código.');
+  }
   function cantOk(v) { const t = String(v).trim().replace(',', '.'); return /^\d+(\.\d{1,3})?$/.test(t) && Number(t) > 0 && Number(t) <= 999999; }
   function agregar() {
-    const l = { codigo: $('m-codigo').value.trim().toUpperCase(), descripcion: $('m-desc').value.trim(), cantidad: $('m-cant').value.trim(),
+    const l = { codigo: codigoCompleto($('m-codigo').value), descripcion: $('m-desc').value.trim(), cantidad: $('m-cant').value.trim(),
       unidad: $('m-uni').value.trim().toUpperCase(), observacion: $('m-obs').value.trim() };
     let err = '';
-    if (!RE_COD.test(l.codigo)) err = 'Ingresa un código de material SAP válido.';
+    if (!l.codigo) err = 'Ingresa los últimos 4 o 5 números del código SAP (ej.: 0504 o 15745).';
     else if (!l.descripcion) err = 'Ingresa la descripción.';
     else if (!cantOk(l.cantidad)) err = 'La cantidad debe ser mayor que cero (hasta 3 decimales).';
     else if (!RE_UNI.test(l.unidad)) err = 'Ingresa la unidad de medida.';
@@ -199,7 +211,7 @@
     const e = $('m-error'); e.textContent = err; e.classList.toggle('oculto', !err);
     if (err) return;
     st.lineas.push(l); guardarBorrador(); pintarLineas();
-    ['m-codigo', 'm-desc', 'm-cant', 'm-obs'].forEach((id) => { $(id).value = ''; }); $('m-codigo').focus();
+    ['m-codigo', 'm-desc', 'm-cant', 'm-obs'].forEach((id) => { $(id).value = ''; }); verCodigo(); $('m-codigo').focus();
   }
   function pintarLineas() {
     const c = $('m-lista'); c.innerHTML = '';
@@ -373,7 +385,7 @@
     $('f-cuenta').addEventListener('submit', cambiarCodigo);
     $('b-salir').addEventListener('click', salir);
     $('b-actualizar').addEventListener('click', async () => { await cargarCatalogo(); pintarInicio(); sincronizar(); });
-    $('m-agregar').addEventListener('click', agregar);
+    $('m-agregar').addEventListener('click', agregar); $('m-codigo').addEventListener('input', verCodigo);
     $('r-tag-q').addEventListener('input', buscarTag);
     $('r-obs').addEventListener('change', guardarBorrador);
     $('p-sync').addEventListener('click', sincronizar);
